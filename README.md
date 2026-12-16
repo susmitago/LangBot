@@ -184,6 +184,9 @@ The repository and tooling also expose structured interfaces for agents:
 
 ## Community
 
+- [Documentation in English](docs/README_EN.md) · [中文文档](docs/README.md)
+- [Architecture](ARCHITECTURE.md) · [Contribution guide](CONTRIBUTING.md) · [Contributor agreement](CLA.md)
+
 [![Discord](https://img.shields.io/discord/1335141740050649118?logo=discord&label=Discord)](https://discord.gg/wdNEHETs87)
 
 - [Discord Community](https://discord.gg/wdNEHETs87)
