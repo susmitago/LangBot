@@ -38,14 +38,15 @@ def apply_items(values, items):
         path = key.split('.')
         if not all(path):
             raise ValueError('Memory keys must be non-empty')
+        op = item.get('op', 'set')
         parent = values
         for segment in path[:-1]:
-            parent = parent.setdefault(segment, {})
+            # Forgetting must not remember: a missing map means there is nothing to delete.
+            parent = parent.get(segment, {}) if op == 'delete' else parent.setdefault(segment, {})
             if not isinstance(parent, dict):
                 raise ValueError(f'Memory key {key} is not a map')
         leaf = path[-1]
         value = item.get('value', '')
-        op = item.get('op', 'set')
         if op == 'delete':
             parent.pop(leaf, None)
             changed[key] = None
@@ -141,16 +142,20 @@ class RunMemory:
                 .filter_by(**identity)
                 .where(WorkflowMemory.key.in_(roots), WorkflowMemory.expires_at <= utcnow())
             )
+            created = set()
             for root in roots:
-                await transaction.execute(
+                inserted = await transaction.execute(
                     upsert_insert(self.manager, WorkflowMemory)
                     .values(**identity, key=root, value='{}')
                     .on_conflict_do_nothing()
                 )
+                if inserted.rowcount == 1:
+                    created.add(root)
             rows = await transaction.execute(
                 self.query(scope).where(WorkflowMemory.key.in_(roots)).order_by(WorkflowMemory.key).with_for_update()
             )
-            values = {row.key: json.loads(row.value) for row in rows}
+            # A row inserted above only holds the lock; it is not a remembered value.
+            values = {row.key: json.loads(row.value) for row in rows if row.key not in created}
             for item in items:
                 key = item['key']
                 if '.' not in key and values.get(key) == {} and item.get('op') in ('increment', 'append', 'remove'):
